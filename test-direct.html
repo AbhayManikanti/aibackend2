@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Direct API Test</title>
+    <style>
+        body {
+            font-family: system-ui, -apple-system, sans-serif;
+            max-width: 1000px;
+            margin: 50px auto;
+            padding: 20px;
+            background: #f5f5f5;
+        }
+        .result {
+            background: white;
+            padding: 20px;
+            margin: 20px 0;
+            border-radius: 8px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+        .success { border-left: 4px solid #4caf50; }
+        .error { border-left: 4px solid #f44336; }
+        .loading { border-left: 4px solid #2196f3; }
+        button {
+            background: #0070f3;
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 14px;
+            margin: 10px 5px;
+        }
+        button:hover { background: #0051cc; }
+        pre {
+            background: #f5f5f5;
+            padding: 15px;
+            border-radius: 5px;
+            overflow-x: auto;
+            font-size: 12px;
+        }
+        input {
+            width: 100%;
+            padding: 10px;
+            margin: 10px 0;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+            font-size: 14px;
+            box-sizing: border-box;
+        }
+        h1 { color: #333; }
+        h2 { color: #666; font-size: 18px; }
+    </style>
+</head>
+<body>
+    <h1>🧪 Cloudflare Worker API - Direct Test</h1>
+    <p><strong>API URL:</strong> <code>https://langback-api.abhay-manikanti.workers.dev</code></p>
+
+    <div class="result loading" id="status">
+        <h2>Status: Testing connection...</h2>
+        <p id="status-message">Initializing tests...</p>
+    </div>
+
+    <div class="result">
+        <h2>Test 1: Health Check</h2>
+        <button onclick="testHealth()">Run Health Check</button>
+        <div id="health-result"></div>
+    </div>
+
+    <div class="result">
+        <h2>Test 2: Chat Endpoint</h2>
+        <input type="text" id="question" value="What is your experience at Fortive?" placeholder="Enter your question...">
+        <button onclick="testChat()">Ask Question</button>
+        <div id="chat-result"></div>
+    </div>
+
+    <div class="result">
+        <h2>Test 3: Quick Test All</h2>
+        <button onclick="testAll()">Run All Tests</button>
+        <div id="all-result"></div>
+    </div>
+
+    <script>
+        const API_URL = 'https://langback-api.abhay-manikanti.workers.dev';
+        let testsRun = 0;
+        let testsPassed = 0;
+
+        // Auto-run on load
+        window.addEventListener('load', () => {
+            setTimeout(() => testHealth(), 500);
+        });
+
+        async function testHealth() {
+            const resultDiv = document.getElementById('health-result');
+            resultDiv.innerHTML = '<p style="color: #666;">Testing...</p>';
+            
+            try {
+                console.log('Attempting to fetch:', `${API_URL}/health`);
+                const response = await fetch(`${API_URL}/health`, {
+                    method: 'GET',
+                    mode: 'cors',
+                });
+                
+                console.log('Response status:', response.status);
+                console.log('Response headers:', [...response.headers.entries()]);
+                
+                if (!response.ok) {
+                    throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+                }
+                
+                const data = await response.json();
+                console.log('Health data:', data);
+                
+                resultDiv.innerHTML = `
+                    <p style="color: green;">✅ <strong>Health Check PASSED</strong></p>
+                    <pre>${JSON.stringify(data, null, 2)}</pre>
+                `;
+                updateStatus('success', 'API is reachable and healthy!');
+                testsPassed++;
+            } catch (error) {
+                console.error('Health check error:', error);
+                resultDiv.innerHTML = `
+                    <p style="color: red;">❌ <strong>Health Check FAILED</strong></p>
+                    <p><strong>Error:</strong> ${error.message}</p>
+                    <p><strong>Error Type:</strong> ${error.name}</p>
+                    <p><strong>Stack:</strong></p>
+                    <pre>${error.stack}</pre>
+                `;
+                updateStatus('error', `Health check failed: ${error.message}`);
+            }
+            testsRun++;
+        }
+
+        async function testChat() {
+            const resultDiv = document.getElementById('chat-result');
+            const question = document.getElementById('question').value;
+            
+            if (!question) {
+                alert('Please enter a question');
+                return;
+            }
+            
+            resultDiv.innerHTML = '<p style="color: #666;">Asking AI...</p>';
+            
+            try {
+                console.log('Posting to:', `${API_URL}/chat`);
+                const startTime = Date.now();
+                
+                const response = await fetch(`${API_URL}/chat`, {
+                    method: 'POST',
+                    mode: 'cors',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        question: question,
+                        session_id: 'browser-test'
+                    })
+                });
+                
+                const endTime = Date.now();
+                console.log('Response status:', response.status);
+                
+                if (!response.ok) {
+                    const errorText = await response.text();
+                    throw new Error(`HTTP ${response.status}: ${errorText}`);
+                }
+                
+                const data = await response.json();
+                console.log('Chat data:', data);
+                
+                resultDiv.innerHTML = `
+                    <p style="color: green;">✅ <strong>Chat PASSED</strong></p>
+                    <p><strong>Question:</strong> ${question}</p>
+                    <p><strong>Source:</strong> ${data.source}</p>
+                    <p><strong>Client Time:</strong> ${endTime - startTime}ms</p>
+                    <p><strong>Server Time:</strong> ${data.metadata?.response_time_ms}ms</p>
+                    <p><strong>Answer:</strong></p>
+                    <div style="padding: 15px; background: #f9f9f9; border-radius: 5px; margin-top: 10px;">
+                        ${data.answer}
+                    </div>
+                `;
+                updateStatus('success', 'Chat endpoint is working!');
+                testsPassed++;
+            } catch (error) {
+                console.error('Chat error:', error);
+                resultDiv.innerHTML = `
+                    <p style="color: red;">❌ <strong>Chat FAILED</strong></p>
+                    <p><strong>Error:</strong> ${error.message}</p>
+                    <pre>${error.stack}</pre>
+                `;
+                updateStatus('error', `Chat failed: ${error.message}`);
+            }
+            testsRun++;
+        }
+
+        async function testAll() {
+            const resultDiv = document.getElementById('all-result');
+            resultDiv.innerHTML = '<p style="color: #666;">Running all tests...</p>';
+            testsRun = 0;
+            testsPassed = 0;
+            
+            await testHealth();
+            await new Promise(resolve => setTimeout(resolve, 1000));
+            
+            document.getElementById('question').value = "What are your technical skills?";
+            await testChat();
+            
+            resultDiv.innerHTML = `
+                <h3>Test Summary</h3>
+                <p><strong>Tests Run:</strong> ${testsRun}</p>
+                <p><strong>Tests Passed:</strong> ${testsPassed}</p>
+                <p><strong>Tests Failed:</strong> ${testsRun - testsPassed}</p>
+                <p style="color: ${testsPassed === testsRun ? 'green' : 'orange'}; font-weight: bold;">
+                    ${testsPassed === testsRun ? '✅ All tests passed!' : '⚠️ Some tests failed'}
+                </p>
+            `;
+        }
+
+        function updateStatus(type, message) {
+            const statusDiv = document.getElementById('status');
+            const messageP = document.getElementById('status-message');
+            
+            statusDiv.className = `result ${type}`;
+            messageP.textContent = message;
+            
+            if (type === 'success') {
+                statusDiv.querySelector('h2').textContent = 'Status: ✅ Connected';
+            } else if (type === 'error') {
+                statusDiv.querySelector('h2').textContent = 'Status: ❌ Error';
+            }
+        }
+    </script>
+</body>
+</html>

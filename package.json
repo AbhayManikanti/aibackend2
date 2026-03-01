@@ -1,0 +1,23 @@
+{
+  "name": "langback-cloudflare",
+  "version": "4.0.0",
+  "description": "AI Resume Chatbot Backend for Cloudflare Workers",
+  "main": "src/index.js",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "tail": "wrangler tail",
+    "test": "wrangler dev --local"
+  },
+  "keywords": [
+    "cloudflare-workers",
+    "ai",
+    "chatbot",
+    "edge-computing"
+  ],
+  "author": "Abhay Sreenath Manikanti",
+  "license": "MIT",
+  "devDependencies": {
+    "wrangler": "^3.0.0"
+  }
+}

@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Test Cloudflare Worker API</title>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            max-width: 800px;
+            margin: 50px auto;
+            padding: 20px;
+            background: #f5f5f5;
+        }
+        .container {
+            background: white;
+            padding: 30px;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        h1 {
+            color: #333;
+            margin-bottom: 30px;
+        }
+        .test-section {
+            margin-bottom: 30px;
+            padding: 20px;
+            background: #f9f9f9;
+            border-radius: 5px;
+        }
+        .test-section h2 {
+            font-size: 18px;
+            margin-bottom: 15px;
+            color: #555;
+        }
+        button {
+            background: #0070f3;
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 14px;
+            margin-right: 10px;
+        }
+        button:hover {
+            background: #0051cc;
+        }
+        input, textarea {
+            width: 100%;
+            padding: 10px;
+            margin-top: 10px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+            font-size: 14px;
+        }
+        textarea {
+            min-height: 100px;
+            font-family: inherit;
+        }
+        .result {
+            margin-top: 15px;
+            padding: 15px;
+            background: white;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+            white-space: pre-wrap;
+            font-family: 'Monaco', 'Courier New', monospace;
+            font-size: 12px;
+            max-height: 300px;
+            overflow-y: auto;
+        }
+        .success {
+            border-color: #4caf50;
+            background: #f1f8f4;
+        }
+        .error {
+            border-color: #f44336;
+            background: #fef1f0;
+        }
+        .loading {
+            color: #666;
+            font-style: italic;
+        }
+        .metadata {
+            font-size: 11px;
+            color: #666;
+            margin-top: 10px;
+            padding-top: 10px;
+            border-top: 1px solid #eee;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🚀 Cloudflare Worker API Test</h1>
+        
+        <!-- Health Check -->
+        <div class="test-section">
+            <h2>1. Health Check</h2>
+            <button onclick="testHealth()">Test Health Endpoint</button>
+            <div id="health-result" class="result" style="display:none;"></div>
+        </div>
+
+        <!-- Chat Test -->
+        <div class="test-section">
+            <h2>2. Chat Test</h2>
+            <label>Question:</label>
+            <input type="text" id="question" placeholder="What is your experience at Fortive?" value="What is your experience at Fortive?">
+            <button onclick="testChat()">Send Question</button>
+            <button onclick="testQuickQuestions()">Test Multiple Questions</button>
+            <div id="chat-result" class="result" style="display:none;"></div>
+        </div>
+
+        <!-- Custom Test -->
+        <div class="test-section">
+            <h2>3. Custom JSON Request</h2>
+            <label>Request Body (JSON):</label>
+            <textarea id="custom-json">{"question": "Tell me about your projects", "session_id": "test123"}</textarea>
+            <button onclick="testCustom()">Send Custom Request</button>
+            <div id="custom-result" class="result" style="display:none;"></div>
+        </div>
+    </div>
+
+    <script>
+        const API_URL = 'https://langback-api.abhay-manikanti.workers.dev';
+
+        // Test health endpoint
+        async function testHealth() {
+            const resultDiv = document.getElementById('health-result');
+            resultDiv.style.display = 'block';
+            resultDiv.className = 'result loading';
+            resultDiv.textContent = 'Testing health endpoint...';
+
+            try {
+                const response = await fetch(`${API_URL}/health`);
+                const data = await response.json();
+                
+                resultDiv.className = 'result success';
+                resultDiv.textContent = JSON.stringify(data, null, 2);
+            } catch (error) {
+                resultDiv.className = 'result error';
+                resultDiv.textContent = `Error: ${error.message}`;
+            }
+        }
+
+        // Test chat endpoint
+        async function testChat() {
+            const resultDiv = document.getElementById('chat-result');
+            const question = document.getElementById('question').value;
+
+            resultDiv.style.display = 'block';
+            resultDiv.className = 'result loading';
+            resultDiv.textContent = 'Sending question to AI...';
+
+            try {
+                const startTime = Date.now();
+                const response = await fetch(`${API_URL}/chat`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        question: question,
+                        session_id: 'test-session'
+                    })
+                });
+
+                const data = await response.json();
+                const endTime = Date.now();
+                const responseTime = endTime - startTime;
+
+                resultDiv.className = 'result success';
+                resultDiv.innerHTML = `
+<strong>Answer:</strong>
+${data.answer}
+
+<div class="metadata">
+<strong>Source:</strong> ${data.source}
+<strong>Response Time:</strong> ${responseTime}ms (client) / ${data.metadata?.response_time_ms}ms (server)
+<strong>Session ID:</strong> ${data.metadata?.session_id}
+<strong>Resume Context:</strong> ${data.metadata?.resume_context ? 'Yes' : 'No'}
+</div>
+                `;
+            } catch (error) {
+                resultDiv.className = 'result error';
+                resultDiv.textContent = `Error: ${error.message}`;
+            }
+        }
+
+        // Test multiple questions quickly
+        async function testQuickQuestions() {
+            const questions = [
+                "What is your name?",
+                "Tell me about your education",
+                "What skills do you have?"
+            ];
+
+            const resultDiv = document.getElementById('chat-result');
+            resultDiv.style.display = 'block';
+            resultDiv.className = 'result loading';
+            resultDiv.textContent = 'Testing multiple questions...';
+
+            let results = '';
+            for (let i = 0; i < questions.length; i++) {
+                try {
+                    const response = await fetch(`${API_URL}/chat`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            question: questions[i],
+                            session_id: 'multi-test'
+                        })
+                    });
+
+                    const data = await response.json();
+                    results += `\n\n=== Question ${i + 1}: ${questions[i]} ===\n`;
+                    results += `Source: ${data.source}\n`;
+                    results += `Answer: ${data.answer}\n`;
+                } catch (error) {
+                    results += `\n\nError on question ${i + 1}: ${error.message}\n`;
+                }
+            }
+
+            resultDiv.className = 'result success';
+            resultDiv.textContent = results;
+        }
+
+        // Test custom JSON request
+        async function testCustom() {
+            const resultDiv = document.getElementById('custom-result');
+            const jsonText = document.getElementById('custom-json').value;
+
+            resultDiv.style.display = 'block';
+            resultDiv.className = 'result loading';
+            resultDiv.textContent = 'Sending custom request...';
+
+            try {
+                const body = JSON.parse(jsonText);
+                const response = await fetch(`${API_URL}/chat`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify(body)
+                });
+
+                const data = await response.json();
+
+                resultDiv.className = 'result success';
+                resultDiv.textContent = JSON.stringify(data, null, 2);
+            } catch (error) {
+                resultDiv.className = 'result error';
+                resultDiv.textContent = `Error: ${error.message}`;
+            }
+        }
+
+        // Auto-test on load
+        window.addEventListener('load', () => {
+            testHealth();
+        });
+    </script>
+</body>
+</html>

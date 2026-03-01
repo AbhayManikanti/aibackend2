@@ -1,0 +1,28 @@
+name = "langback-api"
+main = "src/index.js"
+compatibility_date = "2024-09-23"
+
+# Cloudflare Workers AI bindings
+[ai]
+binding = "AI"
+
+# Environment variables (set via wrangler secret)
+# Run: wrangler secret put GOOGLE_API_KEY
+# Run: wrangler secret put PERPLEXITY_API_KEY
+
+[vars]
+ENVIRONMENT = "production"
+
+# KV namespace for caching (optional)
+# [[kv_namespaces]]
+# binding = "CACHE"
+# id = "your-kv-namespace-id"
+
+# Build configuration
+[build]
+command = "npm install"
+
+# Custom domains (configure after deployment)
+# routes = [
+#   { pattern = "api.yourdomain.com", custom_domain = true }
+# ]
